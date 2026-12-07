@@ -71,3 +71,15 @@ Reader-v3, forward layer order, no offset, threshold frozen at the 0.6 % FPR val
 - D did not recover the loss; the reference mesh itself lies on the brightest layer in only 35 % of tiles, so intensity maximum is not a proxy for the written face.
 - Reading under section 5: *loss at B → C, D does not recover* → surface placement remains limiting; simple re-snapping is the wrong correction. Next: better surface tracing, validated against reference meshes.
 - Limits: 12 text tiles and no blank tiles; the tile-level difference alone is not significant, and the direction rests on pixel rates (≈1.6 M pixels) and the measured geometry. Blinding of the visual check was partial (version A is recognisable by its outline). One scroll with a clear inter-sheet gap on many tiles.
+
+### 7.1 Post-hoc robustness check: matched false-positive rate (added after scoring)
+An external review pointed out that at the shared threshold the background rate differed by version (B 1.07 %, C 0.62 %, D 0.33 %), so part of the B → C drop could be a threshold effect. We re-scored the saved predictions with a per-version threshold set to the same observed background rate. Achieved rates are shown (8-bit thresholds).
+
+| Version | FPR ≈ 0.6 %: ink px recovered (text tiles) | FPR ≈ 1 %: ink px recovered (text tiles) | pAUC to 5 % |
+|---|---|---|---|
+| A — reference mesh | 7.0 % (4/12) | 8.9 % (5/12) | 0.129 |
+| B — reference cut into piece footprints | 8.3 % (5/12) | 9.6 % (5/12) | 0.126 |
+| C — published pieces | 6.2 % (3/12) | 7.2 % (3/12) | 0.107 |
+| D — C snapped to brightest layer | 4.4 % (2/12) | 5.5 % (3/12) | 0.087 |
+
+The B → C loss survives matching but is smaller: about −25 % of recovered ink pixels (previously −35 %) and −15 % pAUC. A → B still shows no loss; D remains below C. The conclusion of §7 stands with a smaller effect size. We now compare methods at matched observed FPR by default.
