@@ -18,3 +18,45 @@ Plan: (1) measure on published segments whether sheet switches coincide with raw
 
 ## 2026-12-07 — Fold rejection downgraded
 Measurement before implementation (see research log): on the tested region, cross-seed sheet disagreements are parallel jumps (0.4% normal-flip rate), so an in-loop normal-flip constraint would not address them. Not implementing it as the primary Progress contribution. Hairpins remain real (6–21% of vertices per trace); a cheap opt-in hairpin guard may still be worth proposing, but only with paired evidence on published segments.
+
+---
+
+Records from 2026-12-08 on use a fixed format: context, options, decision, rationale, consequences, status.
+
+## DR-2026-12-08-1 — Interpretation of the First Letters area rule
+- **Context:** the rule ([scrollprize.org/prizes](https://scrollprize.org/prizes), read 2026-12-08) asks for an image "showing at least 10 visible and legible letters within a single 4 cm² area". Our earlier planning implicitly assumed a 4 cm² surface and a single line of ten letters. An external review pointed out that the text does not require one line.
+- **Options:** (a) require ≥ 4 cm² of recovered surface and one line; (b) require only that ≥ 10 legible letters fit inside one 4 cm² area, on one or several lines.
+- **Decision:** (b). The recovered surface need not itself be 4 cm²; letters may span lines within the area.
+- **Rationale:** literal reading of the rule; surface requirements in planning are set by what must hold ten letters (about 1–2 cm of continuous single-sheet surface for one line, less width for several lines).
+- **Consequences:** narrow surface pieces (about 1 cm wide) are not excluded a priori. Independent re-tracing of any candidate surface is still required for confirmation. The rule text is re-read verbatim, and organizers are asked if in doubt, before any submission.
+- **Status:** adopted.
+
+## DR-2026-12-08-2 — 2027 Grand Prize not targeted directly
+- **Context:** the Grand Prize requires 100 % recto coverage of a scroll, ≥ 70 % legible characters per counted column and at most 8 hours of logged human input ([prizes](https://scrollprize.org/prizes)). Our resources: one 6 GB laptop GPU and $0 default compute budget.
+- **Options:** (a) direct Grand Prize pipeline work; (b) work on components that serve both First Letters and later Grand Prize pipelines (surface reliability, evaluation, upstream fixes).
+- **Decision:** (b).
+- **Rationale:** whole-scroll automatic segmentation and reading at the required coverage is far beyond a single participant's compute; the 8-hour cap removes the advantage of manual surface work. The team's own estimate of success by direct work is very low (judgement, not measurement).
+- **Consequences:** Grand Prize relevance is a by-product; reusable code and upstream contributions are prioritised over Grand-Prize-specific tooling.
+- **Status:** adopted; revisit if public whole-scroll surfaces become reliable.
+
+## DR-2026-12-08-3 — Prioritise surface and coverage diagnosis over model training
+- **Context:** stock readers reproduce known text on organizer surfaces (r = 0.87) but show strokes on only a minority of automatically estimated pieces of the same scroll; a single-scroll fine-tune did not beat stock reader-v3 (`research-log.md`, 2026-12-08); multi-scroll training is data-preparation-bound (141 GB+ of CT for 17-plane re-renders) and licence-uncleared.
+- **Options:** (a) train multi-scroll readers now; (b) first measure whether the surface or the reader limits letter recovery; (c) widen search coverage with stock readers only.
+- **Decision:** (b), with (c) in parallel where cheap. Multi-scroll training is deferred until the diagnosis shows the reader is the limiting factor.
+- **Rationale:** four of the five 2026 First Letters winners corrected the surface by hand or with an independent second source before inking, and the fifth selected one good grown segment after reviewing many (`landscape.md`); our own measurements show automatic traces jump sheets. Training a better reader on a wrong surface cannot recover letters.
+- **Consequences:** pre-registered experiment `docs/preregistration/2026-12-08-surface-vs-reader.md`; evaluation protocol `docs/methods-evaluation.md`.
+- **Status:** adopted; experiment running.
+
+## DR-2026-12-08-4 — Single-scroll fine-tuning on PHerc1447 labels closed
+- **Context:** fine-tuning reader-v3 on one labelled PHerc1447 winding; stop rule fixed before the last variant: beat stock reader-v3 on both pAUC to 5 % and TPR at 0.6 % FPR on the held-out winding.
+- **Options:** (a) continue tuning hyper-parameters on the same labels; (b) close.
+- **Decision:** (b).
+- **Rationale:** stock reader-v3 0.241 / 0.147 vs best fine-tune 0.208 / 0.089 and variant 0.185 / 0.106; overfitting within ~100 steps on 325 patches; more tuning on the same labels would select on development data.
+- **Consequences:** the tested pipeline (spatial split, 3-D exclusion, decoy, early stopping, resume) is kept for future hand labels on a target scroll or for multi-scroll data. No checkpoint is published (CC BY-NC labels).
+- **Status:** closed.
+
+## DR-2026-12-08-5 — Evaluation at fixed false-positive rate; correction of held-out status
+- **Context:** whole-curve ROC-AUC and fixed-0.5 metrics misled in the fine-tuning study; the training-data audit showed that the `ink_9um` validation regions used on 2026-12-07 are in reader-v3's training set.
+- **Decision:** primary metrics are TPR at fixed FPR and pAUC to 5 %, with blank-papyrus, decoy and gap-null controls and unit-level counts (`docs/methods-evaluation.md`). Held-out status is checked against each checkpoint's embedded training list. Once used for selection or stopping, a held-out block becomes development data and results must be confirmed on a fresh block.
+- **Consequences:** supersedes the 2026-12-07 row "Ink baseline evaluation only on regions documented as held out (`ink_9um` validation masks)" for any reader other than `ink_9um`.
+- **Status:** adopted.
