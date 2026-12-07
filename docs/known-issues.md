@@ -44,5 +44,6 @@
 
 - Diagnostic: after the last log line the process has exactly one thread (`Wait / UserRequest`), i.e. it hangs in static destruction / DLL detach after `ExitProcess`.
 - Suspected cause (code reading at `20d3626`, unverified): `vc_reader` `static ProcessCaches` holds the process `MemoryCache`, whose background vacuum threads are joined in `~MemoryCache` during static destruction; #2566 guarded the analogous `ScratchMaintenance` case on Windows but not this one. Draft: `docs/drafts/upstream-issue-render-no-exit-process-cache.md`.
-- Workaround: watchdog that stops the process after the last pyramid level is logged and the zarr exists.
+- Discriminating test: `--cache-gb 0` exits cleanly (3/3, exit 0, 2 s); `--cache-gb` 1–2 hangs (3/3); output bit-identical. Supports the ProcessCaches/MemoryCache-maintenance hypothesis.
+- Workarounds: `--cache-gb 0`, or a watchdog that stops the process after the last pyramid level is logged and the zarr exists.
 

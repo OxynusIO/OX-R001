@@ -13,11 +13,19 @@
 - At process exit, `~ProcessCaches` drops the last reference, so `~MemoryCache` joins vacuum threads that `ExitProcess` has already terminated. With winpthreads this join can wait forever.
 - #2566 applied the Windows guard to `ScratchMaintenance` (and `thread_pool.hpp` `StaticPool` has the same `#ifndef _WIN32` guard). `ProcessCaches` does not have it.
 
+## Discriminating test (supports the hypothesis)
+`MemoryCache(max_bytes)` starts maintenance threads only `if (background && max_bytes)`. Same mesh, same release, only `--cache-gb` changed:
+| `--cache-gb` | runs | exited | exit code | wall |
+|---|---|---|---|---|
+| 0 | 3 | 3/3 | 0 | 2.0 s |
+| 1 or 2 | 3 | 0/3 (killed at 120–300 s) | — | — |
+Output zarr level 0 is bit-identical between `--cache-gb 0` and `--cache-gb 2` (8 × 520 × 520).
+
 ## Suggested fix (same convention as #2566)
 On Windows, do not destroy the process cache from a static destructor. Either heap-allocate `ProcessCaches` and never delete it, or guard its destructor with `#ifndef _WIN32` and release `state.cache` without joining. Add a regression test like `test_native_scratch_shutdown` (DLL exercising `processMemoryCache()`, then return from `main`, `TIMEOUT 10`).
 
 ## Caveats
 - The hypothesis comes from code reading plus the thread-count observation. Other static objects that join threads could also contribute. A stack dump (procdump/cdb) or a build with the guard would confirm it.
-- Workaround meanwhile: kill the process after the last pyramid level is logged and the zarr exists.
+- Workarounds meanwhile: `--cache-gb 0` (no in-memory cache, so no vacuum threads; performance impact on large renders not measured), or kill the process after the last pyramid level is logged and the zarr exists.
 
 Owner approval required before filing.
