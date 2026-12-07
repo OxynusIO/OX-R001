@@ -11,7 +11,7 @@
   |---|---|---|---|---|---|
   | control (short root) | 10 | 220 | 0 | yes | 51.5 s |
   | long root | 191 | 401 | none (killed) | **no** | 240.5 s |
-  With the long root the log ends in `ERROR: vc_grow_seg_from_seed: segment growth failed: normal-grid file not found: <...>\metadata.json` and the process stays alive at ~0 CPU. Two defects: (1) paths over MAX_PATH are not supported (no `\?\` prefix / long-path-aware manifest); (2) the process does not exit after reporting failure.
+  With the long root the log ends in `ERROR: vc_grow_seg_from_seed: segment growth failed: normal-grid file not found: <...>\metadata.json` and the process stays alive at ~0 CPU. Two defects: (1) paths over MAX_PATH are not supported (no `\\?\` long-path prefix / long-path-aware manifest); (2) the process does not exit after reporting failure.
 - **Status:** not yet reported upstream; to be checked against open issues before filing (owner approval required).
 
 ## KI-002 — normal-grid cache location is enforced
