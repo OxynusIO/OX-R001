@@ -7,14 +7,17 @@ Open research code and notes from **Oxynus** for the [Vesuvius Challenge](https:
 ## Goals
 1. Reproduce the current community baselines (VC3D GrowPatch surface tracing, `ink_9um` ink detection) on public data, with full provenance.
 2. Make surface tracing produce fewer sheet switches on real scans, integrated into the upstream VC3D workflow rather than as a standalone tool.
-3. Apply that pipeline to the open prize targets (First Letters, 2027 Grand Prize).
+3. Apply that pipeline to the First Letters prize; contribute reusable parts (surface QC, evaluation, upstream fixes) toward the 2027 Grand Prize rather than targeting it directly (see `docs/decisions.md`).
+4. Evaluate every claim with a fixed, pre-registered protocol: recall at fixed false-positive rate, held-out spatial exclusion and negative controls (`docs/methods-evaluation.md`).
 
 ## Repository layout
 | Path | Contents |
 |---|---|
-| `src/ox_r001/` | Python package: reproducible wrappers and analysis code |
+| `src/ox_r001/` | Python package: GrowPatch wrapper (`grow`), mesh QC and mosaics (`mesh_qc`, `mosaic`), ink-map scores (`ink_eval`), evaluation controls (`eval_controls`), candidate counting (`candidates`) |
 | `tests/` | Unit tests (synthetic fixtures only) |
 | `docs/research-log.md` | Dated log of what was run and what happened |
+| `docs/methods-evaluation.md` | Evaluation protocol: fixed-FPR recall, pAUC, controls, unit-level and per-cm² counting, pre-registration |
+| `docs/preregistration/` | Experiment designs registered before scoring |
 | `docs/decisions.md` | Decisions with rationale |
 | `docs/landscape.md` | State of the field from primary sources, prior art |
 | `docs/environment.md` | Tested hardware/software setups |
