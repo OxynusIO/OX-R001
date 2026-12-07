@@ -101,3 +101,29 @@ def area_cm2(mesh: Tifxyz, mask: np.ndarray, voxel_um: float) -> float:
     mask = mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:]
     a_vx2 = float(np.nansum(np.where(mask, cell, 0.0)))
     return a_vx2 * (voxel_um * 1e-4) ** 2
+
+
+def densify(mesh: Tifxyz, factor: int = 4) -> np.ndarray:
+    """Bilinearly upsampled valid surface points [N, 3] (used as a dense reference trace)."""
+    from scipy.ndimage import zoom
+
+    p = _masked(mesh.points, mesh.valid)
+    up = np.stack([zoom(p[..., i], factor, order=1) for i in range(3)], axis=-1)
+    return up[np.isfinite(up).all(axis=-1)]
+
+
+def agreement_count(mesh: Tifxyz, others: list[Tifxyz], tol: float = 3.0, factor: int = 4) -> np.ndarray:
+    """Per-vertex number of other traces passing within `tol` voxels (0 where invalid).
+
+    Use traces grown from *different* seed points for a stricter test than RNG replicates,
+    which share the same seed and surface prediction. The densified spacing (grid step / factor)
+    should be well below `tol`, otherwise in-plane offsets alone can exceed it.
+    """
+    from scipy.spatial import cKDTree
+
+    pts = np.where(mesh.valid[..., None], mesh.points, 0.0).reshape(-1, 3)
+    count = np.zeros(mesh.valid.shape, dtype=int)
+    for other in others:
+        d, _ = cKDTree(densify(other, factor)).query(pts, distance_upper_bound=tol + 1e-6)
+        count += (d.reshape(mesh.valid.shape) <= tol) & mesh.valid
+    return count

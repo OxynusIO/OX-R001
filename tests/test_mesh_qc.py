@@ -46,3 +46,13 @@ def test_invalid_border_does_not_inflate_area_or_flip_normals() -> None:
     m = Tifxyz(pts, valid)
     assert np.isclose(area_cm2(m, valid, voxel_um=10.0), 19 * 16 * 400 * 1e-6)
     assert not fold_mask(m).any()
+
+
+def test_agreement_count_same_sheet_vs_neighbour() -> None:
+    from ox_r001.mesh_qc import agreement_count
+
+    base = Tifxyz(flat_sheet(), np.ones((40, 60), bool))
+    same = Tifxyz(flat_sheet() + np.array([5.0, 1.0, 7.0]), np.ones((40, 60), bool))  # in-plane shift, 1 vx off
+    neighbour = Tifxyz(flat_sheet() + np.array([0.0, 12.0, 0.0]), np.ones((40, 60), bool))  # next sheet
+    count = agreement_count(base, [same, neighbour], tol=3.0, factor=8)
+    assert count[2:-2, 2:-2].min() == 1 and count.max() == 1
