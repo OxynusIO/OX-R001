@@ -32,3 +32,82 @@
   - This fits GrowPatch's snap term, which captures only within 4 vx (`snap_trig_th_`) and has no gradient otherwise, together with a position-blind normal term: an interaction of prediction gaps and the growth objective.
   - Not yet attributed; needs ≥30 onsets and loss-channel dumps.
 - **Process:** an independent review of the diagnostics found one defect that changed numbers (unsampled vertices counted as "no sheet": enrichment 1.2–1.4× → 1.16–1.50×), one provenance defect, and one latent wraparound defect. All were fixed with regression tests.
+
+## 2026-12-07 — Positive controls for the render → reader pipeline (PHerc1447)
+- **Question:** does our pipeline (sparse CT fetch → `vc_render_tifxyz` → upstream reader inference) reproduce known ink, and in which layer order?
+- **Data:** PHerc1447 8.64 µm scan; organizers' published segment w058 (public bucket) and its published reader-v4 map; public HerculeX whole-scroll sheet of the same scroll (HF `broekzak/herculex_sheets` @ `65a0167`, CC BY-NC 4.0).
+- **Results:**
+  - Organizers' mesh + our render + stock reader-v4 reproduces the organizers' published map: Pearson r = 0.87 in forward layer order, −0.15 in reverse order. reader-v4 shows the known letters only in the forward order.
+  - On HerculeX pieces near known text, thin connected strokes appear on only a **minority** of pieces; most show blobs (visual review, not yet quantified; quantification is the pre-registered experiment below).
+- **Conclusion:** the pipeline is correct on an organizer surface. "Consistent in both layer orders" is not a valid acceptance criterion; the order must be fixed from geometry or training data. The HerculeX + stock-reader combination has limited sensitivity on this scroll, cause unknown.
+
+## 2026-12-07 — E009: segmentation-free 3D ink locator, positive control on PHerc0211 (negative)
+- **Question:** can a raw-CT 3D ink model locate text without a segmentation, so that only promising spots need unwrapping?
+- **Data:** PHerc0211, scan `20250821151803` (9.362 µm, 113 keV, public); the published First Letters segment `20261028201525-crop1711-lines123-v9` and its published reader-v4 map as reference (a model output, not ground truth). Four adjacent patches of one text row; each CT box = patch bounding box + 48 voxels, so neighbouring wraps are inside. CT fetched: 406 chunks, 0.85 GB.
+- **Model:** `stos` (villa @ `e2dd154`, checkpoint `stos-25.57m-linear-fs4.pt`, MIT; trained on 2.2–2.4 µm scans) on every window of a regular grid over each box; native input and ×2 / ×4 trilinear upsampling. The mesh was used only to place boxes and to score. Registration check passed (re-rendered CT vs published surface volume, Pearson 0.90–0.94).
+- **Metrics (fixed before results):** 2-D score = max of the 3-D probability within ±3 voxels of the sheet; Pearson r vs reader-v4; AUC of reader ≥ p97 ("ink") vs ≤ p60 ("background"); null = same score map against reader-v4 crops shifted 200–400 px (8 shifts); share of box positives (p > 0.5) on the scored sheet.
+- **Results:**
+
+  | input | r vs reader-v4 | null r (max abs of 8 shifts) | AUC |
+  |---|---|---|---|
+  | native 9.36 µm | 0.090 | 0.129 | 0.559 |
+  | ×2 upsampled | **0.387** | 0.113 | 0.786 |
+
+  Per patch, ×2 beats its own null in two of four patches (r 0.51 and 0.58 vs nulls 0.19 and 0.25), not in the other two (0.17 vs 0.12; 0.26 vs 0.34). Only 3–5 % of box voxels above 0.5 lie on the scored sheet (0.8 % in one patch); the positive rate elsewhere in the papyrus is 2.4–3.5 %. Under the scored sheet's ink pixels the response also rises on wraps about 15 voxels inward and 25 outward, so part of it follows structure that spans wraps. Visually: letter-sized or larger blobs where reader-v4 has ink, no strokes, no letter shapes, no lines. ×4: more blobs with axis-aligned tiling edges; fires on 17 % of background pixels (one patch).
+- **Limitations:** one text row; reference is a model; off-sheet positives are unlabelled (neighbouring wraps may carry ink). An off-label Hecate 9.6 µm run (it expects a surface-conditioned render) was benchmarked only, not run. No public raw-CT 3D ink model trained at about 9 µm was found.
+- **Conclusion: NO-GO as a letter or stroke locator.** There is a weak, real region-level response at ×2 (first positive stos result at 9.36 µm for us), but false hits are not limited and the response is unstable across patches.
+
+## 2026-12-08 — Fine-tuning reader-v3 on PHerc1447 labels (closed: not helpful)
+- **Question:** does a short fine-tune of stock reader-v3 on human labels of one PHerc1447 winding give a more sensitive reader for unseen PHerc1447 text?
+- **Data:** HF `YoussefMoNader/ink-8um-pherc1447-surfaces` @ `7e4d918712a8d8642a6fdeee45b80217c1e98317` (CC BY-NC 4.0; 24-layer native 8.64 µm renders, tifxyz, refined team ink labels and certainty masks for w058 and w060; 62 files, all SHA-256 equal to the dataset's `SHA256SUMS`). reader-v3 and reader-v4 were not trained on PHerc1447 (checked against the dataset lists embedded in the checkpoints). Base checkpoint `domenicor046/reader-v3` @ `aee1d64b` (MIT).
+- **Split (fixed in a manifest before any model was run):** training = w058 except a validation band (last 30 % of the label extent, separated by a 384 px guard gap); **held-out** = a contiguous block of w060 (1.85 M trusted px, 0.49 M ink px) protected by removing w058 supervision and CT within 2 mm in 3-D; remaining w060 labels lie within 2 mm of training and are reported as "near-training" only. Methods: `docs/methods-evaluation.md`.
+- **Training:** upstream `koine_machines.training.train` (villa `merge-ink-pipelines` @ `47a9c37f`), run unmodified through a wrapper that derives the config from the checkpoint's embedded config: 17 × 384 × 384 input, reader-v3 loss (BCE + 0.25 Dice, label smoothing 0.5), SGD 3e-3 Nesterov, cosine schedule, fp16, batch 4, seed 42, 325 training / 110 validation patches. Early stopping on validation balanced accuracy, patience 3. Variant: AdamW 1e-4 with frozen encoder for 300 steps, then 3e-5 all layers for 700 steps, selected by validation-band pAUC to 5 %. Decoy: identical recipe on labels rolled by 3.5 × 3.0 mm.
+- **Environment:** WSL2 Ubuntu, Python 3.11.14, torch 2.10.0+cu128, accelerate 1.13.0, zarr 2.18.7, numpy 2.2.0; RTX 4050 Laptop 6 GB. 1.6–2.0 it/s at batch 4, peak 5.87 GB; 1,000 steps in 9.4 min. Inference 59–70 s per held-out map, 1.4–1.6 GB.
+- **Layer order** decided on the w058 training zone only: reader-v3 AUC 0.493 as stored, 0.841 reversed → reversed.
+- **Results, held-out block (upstream inference, 384 px tiles, 50 % overlap, Hann):**
+
+  | model | pAUC to 5 % | TPR @ FPR 0.6 % | @ 1 % | @ 2 % | @ 5 % | ROC-AUC | blank-papyrus px ≥ 0.5 |
+  |---|---|---|---|---|---|---|---|
+  | **stock reader-v3** | **0.241** | **0.147** | **0.185** | **0.240** | **0.321** | 0.735 | 0.6 % |
+  | stock reader-v4 | 0.184 | 0.089 | 0.115 | 0.174 | 0.278 | 0.721 | 2.4 % |
+  | fine-tune, SGD 3e-3, best step 100 | 0.208 | 0.089 | 0.134 | 0.200 | 0.314 | **0.779** | 7.5 % |
+  | fine-tune, step 1000 (no early stop) | 0.153 | 0.088 | 0.107 | 0.144 | 0.218 | 0.666 | 3.5 % |
+  | two-stage low-LR variant | 0.185 | 0.106 | 0.134 | 0.176 | 0.272 | 0.741 | 3.4 % |
+  | decoy (shifted labels, step 600) | 0.034 | 0.011 | 0.016 | 0.029 | 0.060 | 0.555 | 10.3 % |
+
+  Achieved FPRs 0.55–0.58 %, 0.94–1.00 %, 1.9–2.0 %, 4.9–5.0 %; chance pAUC = 0.025. Every model scores at or below chance against shifted labels (AUC 0.41–0.49). On a label-chosen blank strip, positives at the 0.6–2 % thresholds are 0 for every model except reader-v4 (0.7 % at 2 %).
+- **Lessons:**
+  1. **Calibration shift vs ranking.** The 12-fold rise of blank-papyrus positives at a 0.5 threshold is mostly calibration (matched thresholds 187–195 vs 172 for stock). Matching thresholds by FPR does not reverse the comparison: stock reader-v3 recalls more ink at every FPR ≤ 5 %. The fine-tune's higher ROC-AUC comes from the high-FPR part of the curve.
+  2. **Memorisation.** Training-zone AUC 0.958 after 100 steps and 0.999 after 1,000, while validation loss rises from step 100 and held-out pAUC falls to 0.153.
+  3. **Validation band vs held-out winding diverge.** The low-LR variant beats stock on the validation band (pAUC 0.357 vs 0.333), which lies on the training winding, but loses on the physically separate winding (0.185 vs 0.241): adaptation to w058, not transfer. Selection on a same-winding band is not evidence.
+  4. The decoy collapses (held-out pAUC 0.034), so what the true-label runs learn is tied to label positions; the pipeline and its controls behave as intended.
+- **Stop rule (set before the variant ran):** the variant had to beat stock reader-v3 on both pAUC to 5 % and TPR at 0.6 % FPR on the held-out block. It did neither. **Single-scroll fine-tuning on these labels is closed.**
+- **Not shown:** whether fine-tuning on hand labels from the *target* scroll helps (the PHerc. 846A winners trained on hand labels from their scroll); whether multi-scroll data helps (see the audit below). Stock reader-v3 outperformed reader-v4 on this unseen 8.64 µm text (pAUC 0.241 vs 0.184), so reader-v3 is kept in every screen.
+- **Use restriction:** weights derived from CC BY-NC labels are research-only until their use in a submission is confirmed. No checkpoint is published.
+
+## 2026-12-08 — Audit of public multi-scroll ink training data (metadata only)
+- **Question:** which public labelled corpora would add information to reader-v3, under which licences, with what provenance, and what can serve as a clean held-out set?
+- **Method:** Hugging Face REST API (dataset info, recursive tree at pinned revisions, commit lists), READMEs, small manifests and `.npy` headers (~7 MB fetched; no CT or label rasters). reader-v3's training list was read from the config embedded in its checkpoint (step 19,999).
+- **Datasets (pinned):**
+
+  | id | revision | licence (card) | size | notes |
+  |---|---|---|---|---|
+  | D1 HF `paranke/vesuvius-expanded9-training-data` | `fabf8402` | CC BY-NC 4.0 | 30.8 GB, 1,114 files | 113 surfaces, 16-plane Blosc tiles; label provenance mixed: official labels, teacher predictions masked by human approval, IR-photo fragment labels, and 34 label files of **undocumented origin** |
+  | D2 HF `YoussefMoNader/ink-8um-v8-patchpack` | `d67b1c15` | CC BY-NC 4.0 | 56.5 GB, 18 files | 508,006 = overlapping 64 px windows (32 px stride), not independent samples; scroll-label origin and per-segment voxel size undocumented |
+  | D3 HF bucket `scrollprize/datasets`, `ink_9um/` | buckets have no commits; listing digest recorded 2026-12-08 | not stated (site default CC BY-NC 4.0; model MIT) | 33 MB labels | 29 segments; exactly the layout reader-v3 was trained on |
+  | D4 HF `paranke/vesuvius-814-841-9b-studio-training-data` | `a63c3796` | CC BY-NC 4.0 | 68.1 GB, 1,870 files | 512 × 512 × 16 tiles; human-edited sparse labels over teacher maps; teachers and checkpoints hashed, human/teacher pixel split not recoverable |
+  | D5 HF `domenicor046/reader-v2-labels` | `112fe71e` | MIT on the card | 1.1 GB | pure pseudo-labels (thresholded organizer ink maps of CC BY-NC scans), so treated as at most CC BY-NC |
+
+- **Overlap with reader-v3:** all 70 D5 segments and all 29 D3 segments are in reader-v3's training set. This includes the three `ink_9um` validation regions we used on 2026-12-07 (**correction:** those regions are held out for `ink_9um`, not for reader-v3). New to reader-v3: PHerc0841 (D1 + D4), Paris 1 fragments (IR-photo labels), MAN5, PHerc0051 fragment, and our PHerc1447 labels.
+- **Provenance gaps:** much of D1, D4 and D5 derives from one teacher, `scrollprize/ink_canonical_2um`, whose training data are not documented; teacher leakage from reserved regions of eligible volumes therefore cannot be excluded from metadata alone. D1 ships an inference-only region of a Grand-Prize volume under `submission/`; any loader must exclude it. Per the stop-on-incomplete-provenance rule, D1's undocumented label files and D2 are excluded until clarified.
+- **Held-out options:** PHerc0841 (never in reader-v3; teacher-guided labels, so a model distilled from the same teacher is advantaged), Paris 1 Frag3/Frag4 (closest to independent truth, but exposed fragments), PHerc1447 w060 (now development data).
+- **Format and CT cost:** D1 and D4 ship 16-plane renders; reader-v3 takes 17 planes. Either pad 16 → 17 (accuracy cost not measured) or re-render from source CT: D1's official rows alone need 67,351 level-0 chunks = 141.2 GB (upper bound, per-row sum), plus about 38 GB (estimate) for D1's PHerc0814/0009B rows; that is roughly 14–18× the 10.25 GB label download. D4's PHerc0009B rows need ≤ 64.0 GB (whole native volume).
+- **Compute (estimate, scaled from measured local fine-tune speed):** a 20k-step batch-4 reader-v3 adaptation ≈ 2.8–3.5 h on the RTX 4050; a from-scratch model at reader-v3's budget ≈ 7–9 h. The 223 M-parameter architecture behind D4 does not fit 6 GB.
+- **Open licence questions for the organizers:** use and release of weights trained on third-party CC BY-NC labels in a submission; the licence of `ink_9um` labels; the training data of `ink_canonical_2um`; whether the "highest z-third" reservation is a level-0 voxel-index cut.
+- **Conclusion:** multi-scroll training is feasible but data-preparation-bound and licence-uncleared. It is deferred until the surface-vs-reader diagnosis shows the reader is the limiting factor (see `decisions.md`).
+
+## 2026-12-08 — KI-003 root cause confirmed
+The Windows no-exit defect of `vc_render_tifxyz` (and KI-001's no-exit after an error) was reproduced on releases `20d3626` and `e2dd154` and on a local MSYS2 UCRT64 build, and the root cause was confirmed with a debugger. A small fix with a regression test has been prepared and tested locally; it will be proposed upstream. Details in `known-issues.md`.
+
+## 2026-12-08 — Planned: surface placement vs reader sensitivity (pre-registered, results pending)
+Four versions of the same labelled PHerc1447 text (A organizer mesh; B the same mesh cut into the HerculeX piece footprints; C HerculeX pieces as published; D C re-snapped to the local intensity maximum), two stock readers, frozen fixed-FPR thresholds, common labelled pixels, compaction split and blinded panels. Question, scoring and decision table: `docs/preregistration/2026-12-08-surface-vs-reader.md`. A first co-registration check found that the pieces of an earlier control box lie on other windings (nearest node 67 voxels from a labelled winding), so a new geometry-matched set is used.
