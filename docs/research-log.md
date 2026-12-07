@@ -18,3 +18,17 @@
 - 4×4 mosaic of short GrowPatch traces (500-voxel lattice, 600 s each) on the same region: trace-pair same-sheet agreement was mostly 0.3–0.6, so the earlier 0.81 pair was favourable. Keeping only vertices confirmed by independent traces gives 3.67 cm² (≥1 other trace), 1.94 cm² (≥2), 1.08 cm² (≥3) — up from 0.94 cm² with long traces, still not a verified sheet. Also found: a tifxyz vertex with x ≈ 4.6e6 in a VC3D-produced mesh (not marked invalid); `mesh_qc` users should bound-check coordinates.
 - Densifying the short-trace mosaic (23 traces) raised the area confirmed by ≥1 independent trace to 5.14 cm², but a local-thickness check (spread along the local normal within 25 voxels: median 8.3 vx, 43% > 10 vx) shows the union stacks patches on neighbouring sheets. Pairwise agreement is a local property; a usable surface needs a globally consistent selection (one sheet per location). Recorded as a negative result for naive mosaicking.
 - Tried a global sheet-index labelling over the 23-trace mosaic (tiles as nodes; intra-trace adjacency = same sheet; inter-trace overlap = 0/±1 sheet from signed normal offset). 28% of 4,727 edges were inconsistent and the resulting label sets were still stacked (median local thickness 9.8–13.4 vx). In this dense region the automatically grown traces jump sheets internally as well, so consistency cannot be recovered by stitching alone.
+
+## 2026-12-07 — Upstream patch-consensus pipeline vs single-seed GrowPatch (dense PHerc1545 region)
+- **Method:** expansion-mode patch field (274 short GrowPatch patches, 30 generations each, `tgt_overlap_count` 8), then `vc_grow_seg_from_segments` with `consensus_default_th` 10, started from three different patches.
+- **Results:**
+  - Cross-start agreement within 3 vx: 0.84, 0.88, 0.92. Single-seed GrowPatch cross-seed in the same region: 0.25–0.31.
+  - The region where all three traces agree is one connected component of 1.06–1.21 cm². It has no folds and no self-overlap.
+  - Vertices within 1 vx of the surface prediction: 0.80 (consensus) vs 0.64 (single trace).
+- **Caveats:** the three traces share one patch field. Cross-sections are still to be checked. Geometry only; nothing about ink.
+- **Mechanism study (preliminary, 2 trace pairs, sparse region):**
+  - Single-seed traces often lie off the predicted sheet.
+  - Jump onsets are 1.16–1.50× enriched near vertices with no predicted sheet within ±12 vx along the normal.
+  - This fits GrowPatch's snap term, which captures only within 4 vx (`snap_trig_th_`) and has no gradient otherwise, together with a position-blind normal term: an interaction of prediction gaps and the growth objective.
+  - Not yet attributed; needs ≥30 onsets and loss-channel dumps.
+- **Process:** an independent review of the diagnostics found one defect that changed numbers (unsampled vertices counted as "no sheet": enrichment 1.2–1.4× → 1.16–1.50×), one provenance defect, and one latent wraparound defect. All were fixed with regression tests.
