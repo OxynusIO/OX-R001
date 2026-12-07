@@ -15,10 +15,12 @@
 
 ## Discriminating test (supports the hypothesis)
 `MemoryCache(max_bytes)` starts maintenance threads only `if (background && max_bytes)`. Same mesh, same release, only `--cache-gb` changed:
+
 | `--cache-gb` | runs | exited | exit code | wall |
 |---|---|---|---|---|
 | 0 | 3 | 3/3 | 0 | 2.0 s |
 | 1 or 2 | 3 | 0/3 (killed at 120–300 s) | — | — |
+
 Output zarr level 0 is bit-identical between `--cache-gb 0` and `--cache-gb 2` (8 × 520 × 520).
 
 ## Suggested fix (same convention as #2566)
