@@ -8,6 +8,7 @@
 | 2026-12-07 | Primary near-term target: First Letters on an eligible scroll whose ink is reported visible but which lacks clean segmentation; geometry improvements serve that target and the Grand Prize | Highest expected value per unit of compute for a single participant; see `landscape.md` |
 | 2026-12-07 | Ink baseline evaluation only on regions documented as held out (`ink_9um` validation masks); no Paris 4 segment is clean for current checkpoints | Avoid train/test overlap |
 | 2026-12-07 | Public repo holds code and methods only; scan-derived imagery and readings stay private | Data agreement and prize disclosure rules (`DATA_POLICY.md`) |
+| 2026-12-07 | Vesuvius Challenge Data Agreement signed and its receipt confirmed before any data access; work proceeds under its terms | Required for access to challenge data; governs what may be published (`DATA_POLICY.md`) |
 
 ## 2026-12-07 — In-loop fold rejection for GrowPatch: open, proceed with measurement first
 Upstream review at `villa@20d3626` (read-only):
