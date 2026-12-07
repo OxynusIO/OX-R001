@@ -28,7 +28,7 @@ Implementation of the methods: `src/ox_r001/ink_eval.py`, `src/ox_r001/eval_cont
 ### Pre-registrations
 | Document | Status |
 |---|---|
-| [2026-12-08 — Surface placement vs reader sensitivity (PHerc1447)](preregistration/2026-12-08-surface-vs-reader.md) | Running; results pending |
+| [2026-12-08 — Surface placement vs reader sensitivity (PHerc1447)](preregistration/2026-12-08-surface-vs-reader.md) | Completed; outcome in §7 |
 
 Results are appended to the research log with a reference to the pre-registration, whatever they show.
 
