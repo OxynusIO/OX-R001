@@ -15,6 +15,7 @@ Open research code and notes from **Oxynus** for the [Vesuvius Challenge](https:
 |---|---|
 | `src/ox_r001/` | Python package: GrowPatch wrapper (`grow`), mesh QC and mosaics (`mesh_qc`, `mosaic`), ink-map scores (`ink_eval`), evaluation controls (`eval_controls`), candidate counting (`candidates`) |
 | `tests/` | Unit tests (synthetic fixtures only) |
+| `docs/README.md` | Documentation index and reading order |
 | `docs/research-log.md` | Dated log of what was run and what happened |
 | `docs/methods-evaluation.md` | Evaluation protocol: fixed-FPR recall, pAUC, controls, unit-level and per-cm² counting, pre-registration |
 | `docs/preregistration/` | Experiment designs registered before scoring |
