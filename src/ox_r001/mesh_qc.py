@@ -32,10 +32,18 @@ class Tifxyz:
         return cls(pts, valid)
 
 
-def grid_normals(points: np.ndarray) -> np.ndarray:
-    """Unit normals from central differences along the grid axes (NaN where undefined)."""
-    du = np.gradient(points, axis=1)
-    dv = np.gradient(points, axis=0)
+def _masked(points: np.ndarray, valid: np.ndarray | None) -> np.ndarray:
+    """Points with invalid vertices set to NaN so they never enter finite differences."""
+    if valid is None:
+        return points
+    return np.where(valid[..., None], points, np.nan)
+
+
+def grid_normals(points: np.ndarray, valid: np.ndarray | None = None) -> np.ndarray:
+    """Unit normals from central differences along the grid axes (NaN where undefined or next to invalid)."""
+    p = _masked(points, valid)
+    du = np.gradient(p, axis=1)
+    dv = np.gradient(p, axis=0)
     n = np.cross(du, dv)
     norm = np.linalg.norm(n, axis=-1, keepdims=True)
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -56,7 +64,7 @@ def fold_mask(mesh: Tifxyz, window: int | None = None, min_dot: float = 0.0) -> 
     With ``window`` set, the reference is computed per window x window tile of the grid,
     which tolerates large-scale curvature of the scroll.
     """
-    normals = grid_normals(mesh.points)
+    normals = grid_normals(mesh.points, mesh.valid)
     ok = mesh.valid & np.isfinite(normals).all(axis=-1)
     out = np.zeros_like(ok)
     rows, cols = ok.shape
@@ -85,10 +93,11 @@ def largest_clean_component(valid: np.ndarray, bad: np.ndarray, erode: int = 1) 
 
 
 def area_cm2(mesh: Tifxyz, mask: np.ndarray, voxel_um: float) -> float:
-    """Approximate surface area of masked grid cells in cm^2 from local edge lengths."""
-    p = mesh.points
-    du = np.linalg.norm(np.gradient(p, axis=1), axis=-1)
-    dv = np.linalg.norm(np.gradient(p, axis=0), axis=-1)
-    cell = du * dv
+    """Approximate surface area (cm^2) of grid quads whose four corners are all in `mask`."""
+    p = _masked(mesh.points, mesh.valid)
+    du = np.diff(p, axis=1)[:-1, :]
+    dv = np.diff(p, axis=0)[:, :-1]
+    cell = np.linalg.norm(np.cross(du, dv), axis=-1)  # parallelogram spanned to the +col/+row neighbours
+    mask = mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:]
     a_vx2 = float(np.nansum(np.where(mask, cell, 0.0)))
     return a_vx2 * (voxel_um * 1e-4) ** 2

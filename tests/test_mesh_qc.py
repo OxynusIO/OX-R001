@@ -34,5 +34,15 @@ def test_hairpin_fold_is_marked_and_excluded() -> None:
 
 def test_area_of_flat_sheet() -> None:
     m = Tifxyz(flat_sheet(10, 10, step=20.0), np.ones((10, 10), bool))
-    # 100 cells of 20x20 voxels at 10 um -> 100 * 400 * 1e-6 cm^2
-    assert np.isclose(area_cm2(m, m.valid, voxel_um=10.0), 0.04)
+    # 9x9 quad cells of 20x20 voxels at 10 um -> 81 * 400 * 1e-6 cm^2
+    assert np.isclose(area_cm2(m, m.valid, voxel_um=10.0), 81 * 400 * 1e-6)
+
+
+def test_invalid_border_does_not_inflate_area_or_flip_normals() -> None:
+    pts = flat_sheet(20, 20)
+    valid = np.ones((20, 20), bool)
+    pts[:, :3] = -1.0
+    valid[:, :3] = False
+    m = Tifxyz(pts, valid)
+    assert np.isclose(area_cm2(m, valid, voxel_um=10.0), 19 * 16 * 400 * 1e-6)
+    assert not fold_mask(m).any()
