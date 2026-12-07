@@ -1,0 +1,54 @@
+# Pre-registration: surface placement vs reader sensitivity on known text (PHerc1447)
+
+**Registered:** 2026-12-08, before any prediction of this experiment was scored or viewed. **Amended:** 2026-12-08 (section 4), also before any scoring. **Status:** planned / running; **results pending**. Results will be appended to `research-log.md` with a reference to this file, whatever they show.
+
+## 1. Question
+
+When public ink readers fail to show known letters on an automatically estimated surface, how much of the loss is due to (a) the reader, (b) cutting the surface into small pieces, (c) the estimated surface position, and can (d) a simple correction of that position recover it?
+
+Context: on PHerc1447, our render of the organizers' mesh plus reader-v4 reproduces the organizers' published ink map (r = 0.87, forward layer order). On public whole-scroll unwraps of the same scroll (HerculeX sheets, HF `broekzak/herculex_sheets` @ `65a0167`, CC BY-NC 4.0; code [adambetka2/HerculeX](https://github.com/adambetka2/HerculeX), MIT), thin strokes appeared on only a minority of pieces near known text. This experiment separates the possible causes.
+
+## 2. Data and fixed settings
+
+- Text and labels: PHerc1447 labelled windings w058/w060 (HF `YoussefMoNader/ink-8um-pherc1447-surfaces` @ `7e4d918`, CC BY-NC 4.0), 8.64 µm scan.
+- Readers: stock reader-v3 (HF `domenicor046/reader-v3` @ `aee1d64`, MIT) and stock reader-v4; no training in this experiment.
+- Same pixel size (8.64 µm), same layer spacing (1 voxel), same render (`vc_render_tifxyz --scale 1`, 64 slices, flipped normals), same inference (upstream, 17 layers, 50 % overlap, Hann blending).
+- Thresholds frozen per reader from the held-out fixed-FPR evaluation of the fine-tuning study: primary at FPR 0.6 % (reader-v3 level 172, reader-v4 level 172), secondary at FPR 2 % (reader-v3 144, reader-v4 147).
+- Layer order: organizer mesh in the validated forward order; pieces per piece from geometry (sign of the median dot product between the piece normal and the organizer mesh normal at matched vertices), never from predictions. Forward-only and reverse-only results also reported.
+- Matching pieces to labelled windings uses geometry only: a piece node is matched if it lies within 12 voxels (3-D) of a labelled vertex, about half the w058-w060 winding separation (median 26 voxels).
+
+## 3. Versions compared
+
+| version | surface | isolates |
+|---|---|---|
+| **A** | organizers' intact mesh (with context margin) | reader ceiling on a good surface |
+| **B** | organizers' geometry cut into the same piece footprints, spacing, gaps, edge padding and tile alignment as the HerculeX pieces (each piece node replaced by its nearest organizer-mesh point, ≤ 40 voxels, else invalid) | A → B: cost of fragmentation alone |
+| **C** | HerculeX pieces as published | B → C: cost of the estimated surface position |
+| **D** | C re-snapped: per 64 px tile, surface moved along the normal to the 3-layer-smoothed intensity maximum within ±10 layers, 3 × 3 tile median filter, 17-layer window re-cut per pixel; plus a global offset sweep (−6 … +6 layers) for all versions | whether a simple placement correction recovers C |
+
+Caveat registered in advance: snapping to an intensity maximum is proximity to a brightness peak, not proof of the written face. A failed D does not exclude surface error.
+
+## 4. Scoring (amendment, before measuring)
+
+- Scored only on **common confidently labelled pixels**: pixels in the piece frame whose transferred label is in the trusted mask and that have a prediction in all of A, B, C, D (and, in the sweep, at that offset).
+- Units and rule as in `docs/methods-evaluation.md` section 6: 256 px tiles, text tile ink ≥ 5 %, blank tile no ink, a unit shows ink if ≥ 1 % of its usable pixels reach the frozen threshold. Reported per version × reader: unit recall, blank-unit positive rate, pixel TPR/FPR; also per piece.
+- Coverage: fraction of piece area each version could match to the labelled sheet.
+- Split by local compaction: a tile is *open* if the smoothed mean intensity profile of the C render has a minimum ≤ 0.7 × sheet value within ±18 layers, else *compact*.
+- Blinded visual check: per piece, side-by-side panels at one physical scale with the four versions in random order (labelled P/Q/R/S) plus the label row; the key is stored separately and opened only after the reviewer has judged which known strokes remain recognisable.
+
+## 5. Decision table (fixed before scoring)
+
+| outcome | reading | next action |
+|---|---|---|
+| A weak for both readers | reader weak on this scroll, or render/label misalignment | audit render/label alignment first; then reader work |
+| loss mostly at A → B | piece edges / tiling cost | fix piece rendering and edge context |
+| loss mostly at B → C, and D recovers most of it | placement was the limiter and is fixable | apply the correction widely |
+| loss at B → C, D does not recover | surface still limiting; simple re-snap insufficient | invest in surface tracing (grow / refine own surfaces) |
+| all versions preserve strokes | neither surface nor reader is the main limiter here | widen search coverage |
+
+A non-improvement after D is **not** evidence that the surface is fine (it tests one crude correction only).
+
+## 6. Limits known in advance
+
+- One scroll, two labelled windings, model-assisted labels; PHerc1447 has many tiles with a clear inter-sheet gap, so compacted papyrus may behave differently. The compaction split is reported for that reason.
+- Thresholds come from a block that has already been used for development decisions (`methods-evaluation.md` section 4).
