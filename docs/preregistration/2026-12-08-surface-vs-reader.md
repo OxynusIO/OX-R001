@@ -52,3 +52,22 @@ A non-improvement after D is **not** evidence that the surface is fine (it tests
 
 - One scroll, two labelled windings, model-assisted labels; PHerc1447 has many tiles with a clear inter-sheet gap, so compacted papyrus may behave differently. The compaction split is reported for that reason.
 - Thresholds come from a block that has already been used for development decisions (`methods-evaluation.md` section 4).
+
+## 7. Outcome (added 2026-12-08, after scoring; sections 1–6 unchanged)
+
+**Sample deviation.** The originally selected surface pieces lay two or more windings away from the labelled sheets (67–300 voxels), so they could not be scored against the labels. We substituted the pieces of the same published unwrap whose nodes lie within 12 voxels of the labelled text (12 pieces, 1.25 cm² matched to labels). Selection used geometry only, before any prediction was viewed.
+
+Reader-v3, forward layer order, no offset, threshold frozen at the 0.6 % FPR value:
+
+| Version | Text tiles with ink | Ink pixels recovered | Non-ink pixels flagged |
+|---|---|---|---|
+| A — reference mesh | 5/12 (0.42) | 7.5 % | 0.67 % |
+| B — reference cut into piece footprints | 5/12 (0.42) | 9.9 % | 1.07 % |
+| C — estimated pieces as published | 3/12 (0.25) | 6.4 % | 0.62 % |
+| D — C snapped to brightest layer | 2/12 (0.17) | 3.4 % | 0.33 % |
+
+- A → B: no loss. Shifting inference tiles by half a stride changed no comparison (r = 0.98 between tilings).
+- B → C: about one third fewer ink pixels; the estimated pieces sit a median 5.5 voxels off the reference surface, with 13.5 % of their area within ±3 voxels.
+- D did not recover the loss; the reference mesh itself lies on the brightest layer in only 35 % of tiles, so intensity maximum is not a proxy for the written face.
+- Reading under section 5: *loss at B → C, D does not recover* → surface placement remains limiting; simple re-snapping is the wrong correction. Next: better surface tracing, validated against reference meshes.
+- Limits: 12 text tiles and no blank tiles; the tile-level difference alone is not significant, and the direction rests on pixel rates (≈1.6 M pixels) and the measured geometry. Blinding of the visual check was partial (version A is recognisable by its outline). One scroll with a clear inter-sheet gap on many tiles.
