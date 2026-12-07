@@ -25,5 +25,5 @@
 Use a short `cache_root` (e.g. `C:/vc`) and run under an external watchdog.
 
 ## Notes
-- Not checked yet: whether other tools (`vc_render_tifxyz`) share the exit behaviour. We also saw `vc_render_tifxyz` stay alive after writing its final pyramid level. That was in a separate run, and the cause is not yet isolated.
+- **Related, separate report candidate (possible regression of #2562):** on the same release, which contains the #2566 fix (`3cf8f4a`, 71 commits before `20d3626`), `vc_render_tifxyz` writes the complete zarr and pyramid (log ends with `[pyramid L5] 1 chunks`) but does not exit: 2/2 runs on a 0.15 cm² PHerc0139 mesh were still alive at the 300 s watchdog. Repro: OX-R001 `repro/ki003_render_no_exit.py`. Not yet determined: whether the release build (toolchain) differs from the MSYS2 build used to verify #2566.
 - Before filing: search open issues for duplicates; owner approval required.

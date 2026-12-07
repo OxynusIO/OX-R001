@@ -16,3 +16,8 @@
 
 ## KI-002 â€” normal-grid cache location is enforced
 `normal_grid_path` for a remote store must equal `<cache_root>/<scheme>/<host>/<path>` and contain `normal-grids-remote.json` with `{"url": ...}`; otherwise the tracer errors with `streaming normal grids for <url> must be cached at <root>/https/...`. `ox_r001.grow.normal_grid_dir` builds this layout.
+
+## KI-003 — Windows: `vc_render_tifxyz` does not exit after finishing (release `20d3626`)
+- Output zarr and full pyramid are written; the process stays alive. 2/2 runs on a 0.15 cm² PHerc0139 mesh, 300 s watchdog (`repro/ki003_render_no_exit.py`, 2026-12-07).
+- Upstream #2562 (same symptom) was closed by #2566, which is contained in this release, so this is either a regression or specific to the release build.
+- Workaround: watchdog that stops the process after the last pyramid level is logged and the zarr exists.
