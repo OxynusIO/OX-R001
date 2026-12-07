@@ -6,7 +6,13 @@
   `normal-grid fetch failed for metadata.json: create <cache>\https\<host>\PHerc0139/representations/.../...normal-grids/metadata.json.tmp.<id>.<id>: No such file or directory`.
   The full temp path exceeds Windows `MAX_PATH` (260). The tool prints `ERROR: ... segment growth failed` but does **not exit**; it keeps running with ~0 CPU until killed.
 - **Workaround:** use a short cache root (e.g. `C:/vc`); `ox-grow` defaults to it on Windows.
-- **Status:** not yet reported upstream; to be checked against open issues before filing.
+- **Standalone reproduction:** `repro/ki001_long_cache_path.py` (stdlib only; PHerc0139 public example, 3 generations, single thread, RNG seed 1). Result 2026-12-07, release `VC3D-20d3626-2026-12-05-win64`, Windows 11 26200:
+  | case | cache root length | approx. temp path length | exit | exited before 240 s watchdog | wall |
+  |---|---|---|---|---|---|
+  | control (short root) | 10 | 220 | 0 | yes | 51.5 s |
+  | long root | 191 | 401 | none (killed) | **no** | 240.5 s |
+  With the long root the log ends in `ERROR: vc_grow_seg_from_seed: segment growth failed: normal-grid file not found: <...>\metadata.json` and the process stays alive at ~0 CPU. Two defects: (1) paths over MAX_PATH are not supported (no `\?\` prefix / long-path-aware manifest); (2) the process does not exit after reporting failure.
+- **Status:** not yet reported upstream; to be checked against open issues before filing (owner approval required).
 
 ## KI-002 — normal-grid cache location is enforced
 `normal_grid_path` for a remote store must equal `<cache_root>/<scheme>/<host>/<path>` and contain `normal-grids-remote.json` with `{"url": ...}`; otherwise the tracer errors with `streaming normal grids for <url> must be cached at <root>/https/...`. `ox_r001.grow.normal_grid_dir` builds this layout.
