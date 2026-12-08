@@ -83,3 +83,16 @@ An external review pointed out that at the shared threshold the background rate 
 | D — C snapped to brightest layer | 4.4 % (2/12) | 5.5 % (3/12) | 0.087 |
 
 The B → C loss survives matching but is smaller: about −25 % of recovered ink pixels (previously −35 %) and −15 % pAUC. A → B still shows no loss; D remains below C. The conclusion of §7 stands with a smaller effect size. We now compare methods at matched observed FPR by default.
+
+### 7.2 Follow-up: can a rigid depth shift repair the estimated pieces? (pre-registered before measurement; negative)
+Design and decision rule were fixed before any new prediction existed: shift each estimated piece along its normals by one scalar and score at matched observed FPR; the idea is kept only if the oracle shift (the piece's median signed distance to the reference surface) recovers at least half of the B → C loss at both rates.
+
+| Arm | Ink px recovered, FPR ≈ 0.6 % | FPR ≈ 1 % | pAUC to 5 % |
+|---|---|---|---|
+| B — reference cut into piece footprints | 8.3 % | 9.6 % | 0.126 |
+| C — published pieces | 6.2 % | 7.2 % | 0.107 |
+| E — oracle per-piece shift | 6.0 % | 7.4 % | 0.106 |
+| Label-free rule (brightest mean layer per piece) | 6.3 % | 7.7 % | 0.107 |
+| Best shift per piece chosen with labels (upper bound, reference only) | 6.7 % | 8.2 % | 0.131 |
+
+Outcome: the oracle shift recovers none of the loss at 0.6 % and about 7 % of it at 1 %; the rule is not met and the idea is closed. The label-free rule left every piece where it was. Even the label-chosen shift stays below B. The pieces are tilted through the sheet (about ±9 voxels within a piece), so the placement error is a spatially varying displacement, not a constant offset. Limitation: 12 tiles in 4 pieces on one scroll.
